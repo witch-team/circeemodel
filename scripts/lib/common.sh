@@ -26,6 +26,14 @@ validate_config() {
             ;;
     esac
 
+    case "$INFRA_MECHANISM" in
+    Elasticity|Wedge|Combined) ;;
+    *)
+        echo "ERROR: Unknown INFRA_MECHANISM" >&2
+        exit 1
+        ;;
+    esac
+
     if [ "${RUN_MODE:-coupled}" == "coupled" ] && [ "${WELFARE_MODE}" != "sensitivity" ]; then
         for s in "$SCENARIO_SHARING" "$SCENARIO_SUFFICIENCY"; do
             if [ "$s" != "ecoactive" ] && [ "$s" != "affordability" ]; then

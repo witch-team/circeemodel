@@ -24,7 +24,7 @@ export SRC_DIR RESULTS_DIR
 #              All modifiers held at zero. SCENARIO_* settings below are ignored.
 # -----------------------------------------------------------------------------
  
-RUN_MODE="${RUN_MODE:-coupled}"                 # coupled | baseline 
+RUN_MODE="${RUN_MODE:-baseline}"                 # coupled | baseline 
  
  
 # -----------------------------------------------------------------------------
@@ -71,8 +71,9 @@ SCENARIO_SUFFICIENCY="${SCENARIO_SUFFICIENCY:-affordability}"   # ecoactive | af
 # -----------------------------------------------------------------------------------------------------------------------------
 # -----------------------------------------------------------------------------------------------------------------------------
 SSP_SCENARIO="${SSP_SCENARIO:-SSP2}" 
-SIGMA_SCENARIO="${SIGMA_SCENARIO:-Baseline}"            # Baseline | Progressive | Regressive
-WELFARE_MODE="${WELFARE_MODE:-single}"                     # single | all
+SIGMA_SCENARIO="${SIGMA_SCENARIO:-Regressive}"        # Baseline | Progressive | Regressive
+INFRA_MECHANISM="${INFRA_MECHANISM:-Combined}"        # Elasticity | Wedge | Combined 
+WELFARE_MODE="${WELFARE_MODE:-single}"                # single | all
 export WELFARE_MODE
 
 # RUN MODE FOR SCENARIOS single    Run "-single" for one SIGMA_SCENARIO.
@@ -128,3 +129,5 @@ export MAX_OUTER_ITERATIONS OUTER_TOL CALIB_TOL MAX_CALIB_ITER
 export PATH_GRID_POINT_DATA PATH_TEMPLATES
 export CIRCEE_SSP_SCENARIO="$SSP_SCENARIO"
 export CIRCEE_SIGMA_SCENARIO="${CIRCEE_SIGMA_SCENARIO:-$SIGMA_SCENARIO}"
+export INFRA_MECHANISM
+export CIRCEE_INFRA_MECHANISM="$INFRA_MECHANISM"

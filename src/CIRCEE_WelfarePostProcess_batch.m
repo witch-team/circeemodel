@@ -9,9 +9,13 @@
 % ========================================================================
 %  USER PATHS — EDIT THESE to point at your own directories
 % ========================================================================
-mat_base     = '<PATH>/Mat_files';                  % saved welfare .mat files
-welfare_base = '<PATH>/Welfare';                    % welfare CSV output
-csv_dir      = '<PATH>/CIRCEE_output_levels';       % output-level CSVs
+mechanism = 'Wedge'; % Elasticity | Wedge | Combined
+root = fullfile('<PATH>/NS_revisions', ...
+                ['CIRCEE_' mechanism]);
+mat_base = fullfile(root, 'Mat_files');
+welfare_base = fullfile(root, 'Welfare');
+csv_dir = fullfile(root, 'Outputs', ...
+                   'CIRCEE_output_levels');
 % ------------------------------------------------------------------------
 
 lifestyles = {'ecoactive_ecoactive','affordability_affordability',...

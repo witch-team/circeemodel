@@ -416,6 +416,7 @@ varexo
         siggma_es_@{h}             ${siggma_es_@{h}}$                   (long_name='@{h} households home to market energy services substitution parameter')
         alppha_sharing_@{h}        ${alppha_sharing_@{h}}$              (long_name='@{h} lifestyle households market-produced energy services distribution parameter')
         alppha_home_@{h}           ${alppha_home_@{h}}$                 (long_name='@{h} lifestyle households home-produced energy services distribution parameter')
+        tetta_@{h}                  ${tetta_@{h}}$              (long_name='@{h} households perceived cost wedge of market-provided energy services')
     @#endfor
 
     @#for h in ["lowcarbon","cautious"]
@@ -639,7 +640,7 @@ model;
 
     [name='@{h} lifestyle household market energy services relative demand compared to home-produced energy services demand']
 
-    p_sharing*(1+t_c)/p_home_@{h}	=   ((alppha_sharing_@{h}*(1-modifier_sharing_@{h}))/((alppha_home_@{h})))*(ES_home_@{h}/(ES_sharing_@{h}))^(1/siggma_es_@{h});
+    p_sharing*(1+t_c)*(1+tetta_@{h})/p_home_@{h}	=   ((alppha_sharing_@{h}*(1-modifier_sharing_@{h}))/((alppha_home_@{h})))*(ES_home_@{h}/(ES_sharing_@{h}))^(1/siggma_es_@{h});
 
     [name='@{h} lifestyle household other durable goods Euler equation'] 
 
@@ -1513,6 +1514,10 @@ end;
 @#include "CIRCEE_shocks.m"
 
 perfect_foresight_with_expectation_errors_setup(periods=82);
-perfect_foresight_with_expectation_errors_solver;
+perfect_foresight_with_expectation_errors_solver(
+    stack_solve_algo=7,
+    solve_algo=9,
+    maxit=200
+);
 
 model_diagnostics;

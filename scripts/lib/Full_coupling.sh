@@ -535,6 +535,8 @@ run_coupling() {
     echo "  Sharing scenario:     ${SCENARIO_SHARING}"
     echo "  Sufficiency scenario: ${SCENARIO_SUFFICIENCY}"
     echo "  Combined name:        ${SCENARIO_NAME}"
+    echo "  Infrastructure scenario: ${CIRCEE_SIGMA_SCENARIO}"
+    echo "  Infrastructure mechanism: ${CIRCEE_INFRA_MECHANISM}"
     echo "  MATLAB binary:        ${MATLAB_BIN}"
 
     for grp in UNIVERSAL LOWCARBON CONSTRAINED CAUTIOUS; do

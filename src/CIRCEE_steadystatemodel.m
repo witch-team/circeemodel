@@ -194,13 +194,13 @@ steady_state_model;
         NES_X_@{h}                          =   (alppha_x+(alppha_od)*((1/X_OD_@{h})^((siggma_nes-1)/siggma_nes)))^(siggma_nes/(siggma_nes-1));
         Eh_ED_@{h}                          =   ((1/u_lowuse_@{h})^(siggma_home-1))*(((uc_@{h}/(p_e_h_@{h}))*((alppha_e)/alppha_ed))^siggma_home); 
         p_home_@{h}	                        =   (((alppha_ed^(siggma_home))*(uc_@{h}/u_lowuse_@{h})^(1-siggma_home))+((alppha_e)^(siggma_home)*(p_e_h_@{h})^(1-siggma_home)))^(1/(1-siggma_home));
-        EShome_ESsharing_@{h}               =   ((p_sharing*(1+t_c)/p_home_@{h})*((alppha_home_@{h})/alppha_sharing_@{h}))^siggma_es_@{h}; 
+        EShome_ESsharing_@{h}               =   ((p_sharing*(1+t_c)*(1+tetta_@{h})/p_home_@{h})*((alppha_home_@{h})/alppha_sharing_@{h}))^siggma_es_@{h}; 
         ES_EShome_@{h}                      =   ((alppha_home_@{h})+alppha_sharing_@{h}*(1/EShome_ESsharing_@{h})^((siggma_es_@{h}-1)/siggma_es_@{h}))^(siggma_es_@{h}/(siggma_es_@{h}-1)); 
         ESh_ED_@{h}                         =   (alppha_ed*((u_lowuse_@{h})^((siggma_home-1)/siggma_home))+(alppha_e)*((Eh_ED_@{h})^((siggma_home-1)/siggma_home)))^(siggma_home/(siggma_home-1));  
         X_ED_@{h}                           =   ((ES_EShome_@{h}^((1/siggma_c)-(1/siggma_es_@{h})))*(1/(alppha_home_@{h}))*(uc_@{h}/p_nd_ati)*alppha_x*(1/alppha_ed)*(1/(u_lowuse_@{h}^((siggma_home-1)/siggma_home)))
                                                 *(ESh_ED_@{h}^((1/siggma_c)-(1/siggma_home)))*(alppha_nes/(alppha_es))*(NES_X_@{h}^((1/siggma_nes)-(1/siggma_c))))^siggma_c;
         Elh_ED_@{h}                         =   (((p_e_h_@{h}/((p_el_h+t_el_h)*(1+t_c)))*alppha_el_@{h}*A_el_WITCH)^siggma_e_h)*Eh_ED_@{h}/A_el_WITCH;
-        ESsharing_ED_@{h}                   =   (((p_home_@{h}/(p_sharing*(1+t_c)))*(alppha_sharing_@{h}/(alppha_home_@{h})))^(siggma_es_@{h}))*ESh_ED_@{h};   
+        ESsharing_ED_@{h}                   =   (((p_home_@{h}/(p_sharing*(1+t_c)*(1+tetta_@{h})))*(alppha_sharing_@{h}/(alppha_home_@{h})))^(siggma_es_@{h}))*ESh_ED_@{h};   
     @#endfor  
         Inv_od_OD                           =   (deltta_otherdurable_fix+n+g+n*g); 
         X_OD                                =   omegga_lowcarbon*X_OD_lowcarbon+omegga_cautious*X_OD_cautious+(1-omegga_lowcarbon-omegga_cautious)*X_OD_constrained;              
@@ -322,7 +322,7 @@ steady_state_model;
         DIV_virgin                          =   p_virgin*Y_virgin-w*h_virgin*L_virgin-r_k*K_virgin-p_e_virgin*E_virgin-(t_m*gamma_virgin*(1-omegga_ind_recycled)+c_m*gamma_virgin+p_rawmaterials)*RM;
         DIV_recycled                        =   p_recycled*Y_recycled-w*h_recycled*L_recycled-r_k*K_recycled-p_e_recycled*E_recycled-(t_m*gamma_recycled*(1-omegga_ind_recycled)+c_m*gamma_recycled)*RW;
         DIV_repair                          =   p_repair*Y_repair-w*(1-reduced_laborcosts)*h_repair*L_repair-r_k*K_repair;
-        DIV_sharing                         =   p_sharing*Y_sharing - w*h_sharing*L_sharing - p_e_sharing*E_sharing - r_ed*u_highuse*ED_highuse;
+        DIV_sharing                         =   p_sharing*Y_sharing-w*h_sharing*L_sharing-p_e_sharing*E_sharing-r_ed*u_highuse*ED_highuse;
         DIV_total                           =   DIV_repair+DIV_sharing+DIV_capital+DIV_nondurable+DIV_otherdurable+DIV_energydurable+DIV_virgin+DIV_recycled;
 
         %------------------------------------------------------------------------------

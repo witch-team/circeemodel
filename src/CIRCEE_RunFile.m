@@ -75,6 +75,14 @@ else
     if ~exist(outputFolder, 'dir'), mkdir(outputFolder); end
     shocksfile = ['../data/' regionType '/raw/shocks.csv'];
 end
+% Optional alternative shock file
+if nargin >= 3 && ~isempty(varargin{3})
+    shocksfile = varargin{3};
+
+    if ~isfile(shocksfile)
+        error('Shock file not found: %s', shocksfile);
+    end
+end
 
 selectedScenario = getenv('CIRCEE_SSP_SCENARIO');
 if isempty(selectedScenario), selectedScenario = 'SSP2'; 
@@ -133,7 +141,20 @@ fprintf('Foresight mode : %s\n', foresight_mode);
 %                           {baseline, terminal, start_year, end_year}.
 
 sigma_scenario = getenv('CIRCEE_SIGMA_SCENARIO');
-if isempty(sigma_scenario), sigma_scenario = 'Baseline'; end
+if isempty(sigma_scenario), 
+    sigma_scenario = 'Baseline'; 
+end
+
+infra_scenario = sigma_scenario;
+
+infra_mechanism = getenv('CIRCEE_INFRA_MECHANISM');
+if isempty(infra_mechanism)
+    infra_mechanism = 'Elasticity';
+end
+
+if strcmp(infra_mechanism, 'Wedge')
+    sigma_scenario = 'Baseline';
+end
 
 switch sigma_scenario
     case 'Baseline'
@@ -217,7 +238,7 @@ end
 fclose(fid);
 
 %% -------- 2) Initval block (CIRCEE_baseyear_values.m) --------
-includedVars = {'subsidies','eppsilon','Error_stock_otherdurable','Error_stock_energydurable','Error_stock_capital','Inv_RDEN_EE',' Inv_k_powercapacities','modifier_expenditures_cautious','modifier_expenditures_constrained','modifier_expenditures_lowcarbon','modifier_repair_cautious','modifier_repair_constrained','modifier_repair_lowcarbon','modifier_sharing_cautious','modifier_sharing_constrained','modifier_sharing_lowcarbon','A_m_nondurable','A_m_otherdurable','A_m_energydurable','A_m_capital','t_c_reduced',...
+includedVars = {'tetta_lowcarbon','tetta_cautious','tetta_constrained','subsidies','eppsilon','Error_stock_otherdurable','Error_stock_energydurable','Error_stock_capital','Inv_RDEN_EE',' Inv_k_powercapacities','modifier_expenditures_cautious','modifier_expenditures_constrained','modifier_expenditures_lowcarbon','modifier_repair_cautious','modifier_repair_constrained','modifier_repair_lowcarbon','modifier_sharing_cautious','modifier_sharing_constrained','modifier_sharing_lowcarbon','A_m_nondurable','A_m_otherdurable','A_m_energydurable','A_m_capital','t_c_reduced',...
 'repair_ed_bonus','mu_share','omegga_lowcarbon','omegga_cautious','epr_fee_otherdurable','epr_fee_energydurable',...
 'c_m','A_el_WITCH','A_nel_WITCH','t_nel_h','t_nel_f','p_virgin','p_recycled','t_m','t_w','p_rawmaterials','redistribution','redistribution_epr','g_nel_witch','g_el_witch','emissions_el_WITCH','emissions_nel_WITCH'};
 
@@ -237,6 +258,7 @@ for g = 1:length(grps)
     fprintf(fileID, 'siggma_es_%s = %.15g;\n',       grp, sigma_steady_state);
     fprintf(fileID, 'alppha_home_%s = %.15g;\n',     grp, alpha_home_ss);
     fprintf(fileID, 'alppha_sharing_%s = %.15g;\n',  grp, alpha_sharing_ss);
+    fprintf(fileID, 'tetta_%s = 0;\n', grp);
 end
 
 fclose(fileID);
@@ -544,6 +566,51 @@ else
     end
 end
 
+tau_2018 = 0.20;
+r_max = 0.50;
+sigma_current = [1.9, 1.5, 1.1];
+
+switch infra_scenario
+    case 'Baseline'
+        sigma_target = sigma_current;
+    case 'Progressive'
+        sigma_target = [2.5, 3.5, 4.0];
+    case 'Regressive'
+        sigma_target = [4.0, 3.0, 2.5];
+    otherwise
+        sigma_target = sigma_current;
+end
+
+delta_sigma_max = 2.9;
+r_2050 = r_max * (sigma_target - sigma_current) / delta_sigma_max;
+theta_2050 = -(tau_2018 / (1 + tau_2018)) .* r_2050;
+
+if strcmp(infra_mechanism, 'Elasticity')
+    theta_2050 = zeros(1,3);
+end
+
+for g = 1:length(lifestyle_groups)
+    grp = lifestyle_groups{g};
+    for yr = 2019:2100
+        if yr <= 2024
+            theta = 0;
+        elseif yr <= 2050
+            fraction = (yr - 2024) / (2050 - 2024);
+            theta = theta_2050(g) * fraction;
+        elseif yr < reconverge_start_year
+            theta = theta_2050(g);
+        elseif yr < reconverge_end_year
+            fraction = (yr - reconverge_start_year) / ...
+                (reconverge_end_year - reconverge_start_year);
+            theta = theta_2050(g) * (1 - fraction);
+        else
+            theta = 0;
+        end
+        mergedTable = [mergedTable; ...
+            {sprintf('tetta_%s', grp), yr, theta}];
+    end
+end
+
 % Carbon tax: fully anticipated in both modes — write full path to mergedTable
 %tax_path = [0.872085901, 0.872085901, 0.872085901, 0.872085901, 0.872085901, 0.872085901, ...
 %            0.959294491, 1.05522394,  1.160746334, 1.276820967, 1.404503064, 1.54495337, ...
@@ -583,7 +650,10 @@ sigma_alppha_vars      = {'siggma_es_lowcarbon','siggma_es_cautious','siggma_es_
                           'alppha_home_lowcarbon','alppha_home_cautious','alppha_home_constrained', ...
                           'alppha_sharing_lowcarbon','alppha_sharing_cautious','alppha_sharing_constrained'};
 
-tech_anticipation_vars = {'A_nel_WITCH','A_el_WITCH','g_nel_witch','g_el_witch'};
+tech_anticipation_vars = { ...
+    'A_nel_WITCH','A_el_WITCH', ...
+    'g_nel_witch','g_el_witch', ...
+    'tetta_lowcarbon','tetta_cautious','tetta_constrained'};
 
 all_anticipation_vars  = [sigma_alppha_vars, tech_anticipation_vars];
 
