@@ -436,6 +436,7 @@ phase2_outer_loop() {
     echo "Baseline run complete."
 
     OUTER_CONVERGED=false
+    LAST_SUCCESS_DIR=""
 
     while [ "$OUTER_CONVERGED" == "false" ] && [ "$OUTER_ITER" -lt "$MAX_OUTER_ITERATIONS" ]; do
 
@@ -449,8 +450,18 @@ phase2_outer_loop() {
         build_shocks_csv \
             "$modifier_sharing_lowcarbon" "$modifier_sharing_cautious" "$modifier_sharing_constrained" \
             "$modifier_exp_lowcarbon"     "$modifier_exp_cautious"     "$modifier_exp_constrained"
+
         conv=$(run_matlab)
-        [ "$conv" == "false" ] && echo "WARNING: Modifier run did not converge." >&2
+        if [ "$conv" != "true" ]; then
+            echo "ERROR: Phase 2 baseline did not converge." >&2
+            exit 1
+        fi
+
+        LAST_SUCCESS_DIR=$(archive_successful_run "outer_${OUTER_ITER}") || exit 1
+
+        echo "Successful solution archived in:"
+        echo "$LAST_SUCCESS_DIR"
+
         read_circee_outputs "MOD"
         echo "Modifier run complete."
 
@@ -467,35 +478,109 @@ phase2_outer_loop() {
 # Write converged modifier path and run CIRCEE once more
 # -----------------------------------------------------------------------------
 finalize() {
+
     if [ "$OUTER_CONVERGED" == "true" ]; then
         banner "CONVERGED after ${OUTER_ITER} outer iterations"
     else
-        banner "WARNING: max iterations (${MAX_OUTER_ITERATIONS}) reached"
+        banner "WARNING: max iterations reached"
     fi
 
-    echo "Writing final converged modifier path..."
-    build_shocks_csv \
-        "$modifier_sharing_lowcarbon" "$modifier_sharing_cautious" "$modifier_sharing_constrained" \
-        "$modifier_exp_lowcarbon"     "$modifier_exp_cautious"     "$modifier_exp_constrained"
-
-        echo "Running CIRCEE one last time with the converged modifier path..."
-    local conv=$(run_matlab)
     local tag="${SCENARIO_NAME}_${CIRCEE_SIGMA_SCENARIO}"
-    if [ "$conv" == "false" ]; then
-        echo "WARNING: final CIRCEE run did not converge. Its output is NOT copied;" >&2
-        echo "         the files from the last converged outer iteration are kept." >&2
-    else
-        cp "${PATH_GRID_POINT_DATA}Sharing.csv"               "${RESULTS_DIR}/Sharing_final_${tag}.csv"
-        cp "${PATH_GRID_POINT_DATA}Lowering_Expenditures.csv" "${RESULTS_DIR}/Lowering_Expenditures_final_${tag}.csv"
-    fi
-    cp "${PATH_GRID_POINT_DATA}shocks.csv"                "${RESULTS_DIR}/shocks_final_${tag}.csv"
+    local stem="${CIRCEE_SIGMA_SCENARIO}_${CIRCEE_FORESIGHT}"
 
-    banner "Output files"
-    echo "  ${RESULTS_DIR}/shocks_final_${tag}.csv               — converged modifier path"
-    echo "  ${RESULTS_DIR}/Sharing_final_${tag}.csv              — final CIRCEE sharing outputs"
-    echo "  ${RESULTS_DIR}/Lowering_Expenditures_final_${tag}.csv — final CIRCEE expenditures outputs"
-    echo "  ${convergence_log}                              — convergence history"
-    echo "  ${life_state_file}                              — LIFE frequency state per iteration"
+    echo "Writing final proposed modifier path..."
+
+    build_shocks_csv \
+        "$modifier_sharing_lowcarbon" \
+        "$modifier_sharing_cautious" \
+        "$modifier_sharing_constrained" \
+        "$modifier_exp_lowcarbon" \
+        "$modifier_exp_cautious" \
+        "$modifier_exp_constrained"
+
+    # Preserve the last path proposed by LIFE
+
+    cp "${PATH_GRID_POINT_DATA}shocks.csv" \
+       "${RESULTS_DIR}/shocks_final_${tag}.csv" || exit 1
+
+    echo "Running final CIRCEE simulation..."
+
+    local conv
+    conv=$(run_matlab)
+
+    local final_status
+
+    if [ "$conv" == "true" ]; then
+
+        LAST_SUCCESS_DIR=$(archive_successful_run "final") || exit 1
+
+        final_status="final_converged"
+
+        echo "Final CIRCEE simulation converged."
+
+    else
+
+        final_status="fallback_previous_solution"
+
+        echo "WARNING: Final CIRCEE simulation failed." >&2
+        echo "Retaining the last successful outer solution." >&2
+
+    fi
+
+    if [ -z "$LAST_SUCCESS_DIR" ] ||
+       [ ! -f "${LAST_SUCCESS_DIR}/archive_status.txt" ]; then
+
+        echo "ERROR: No successful archived solution found." >&2
+        exit 1
+
+    fi
+
+    # Publish the matched successful input and output files
+
+    cp "${LAST_SUCCESS_DIR}/shocks.csv" \
+       "${RESULTS_DIR}/shocks_successful_${tag}.csv" || exit 1
+
+    cp "${LAST_SUCCESS_DIR}/data_shocks.csv" \
+       "${RESULTS_DIR}/data_shocks_successful_${tag}.csv" || exit 1
+
+    cp "${LAST_SUCCESS_DIR}/matlab_logs.txt" \
+       "${RESULTS_DIR}/matlab_successful_${tag}.txt" || exit 1
+
+    cp "${LAST_SUCCESS_DIR}/Sharing.csv" \
+       "${RESULTS_DIR}/Sharing_final_${tag}.csv" || exit 1
+
+    cp "${LAST_SUCCESS_DIR}/Lowering_Expenditures.csv" \
+       "${RESULTS_DIR}/Lowering_Expenditures_final_${tag}.csv" || exit 1
+
+    # Restore the successful solution to the standard output locations
+
+    cp "${LAST_SUCCESS_DIR}/${stem}.mat" \
+       "${PATH_GRID_POINT_DATA}welfare_inputs/${stem}.mat" || exit 1
+
+    cp "${LAST_SUCCESS_DIR}/CIRCEE_output_levels_${stem}.csv" \
+       "${PATH_GRID_POINT_DATA}" || exit 1
+
+    cp "${LAST_SUCCESS_DIR}/Sharing.csv" \
+       "${LAST_SUCCESS_DIR}/Lowering_Expenditures.csv" \
+       "${LAST_SUCCESS_DIR}/Repairing.csv" \
+       "${PATH_GRID_POINT_DATA}" || exit 1
+
+    cp "${LAST_SUCCESS_DIR}/shocks.csv" \
+       "${PATH_GRID_POINT_DATA}shocks.csv" || exit 1
+
+    # Record the provenance of the published solution
+
+    {
+        echo "outer_converged=${OUTER_CONVERGED}"
+        echo "outer_iterations=${OUTER_ITER}"
+        echo "final_status=${final_status}"
+        echo "successful_archive=${LAST_SUCCESS_DIR}"
+    } > "${RESULTS_DIR}/solution_status_${tag}.txt"
+
+    banner "CIRCEE solution saved"
+
+    echo "Status: ${final_status}"
+    echo "Archive: ${LAST_SUCCESS_DIR}"
 }
 
 

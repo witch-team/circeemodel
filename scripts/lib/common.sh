@@ -81,12 +81,52 @@ EOL
 # solution, 'false' otherwise.
 # -----------------------------------------------------------------------------
 run_matlab() {
-    (
-        cd "$SRC_DIR" && "$MATLAB_BIN" -nodisplay -nosplash -nodesktop \
-        -r "try; CIRCEE_RunFile('calibration'); catch e; disp(e.message); end; exit;" \
-        > "${RESULTS_DIR}/matlab_logs.txt" 2>&1
-    ) 2>/dev/null || true
-    grep -q 'Perfect foresight solution found.' "${RESULTS_DIR}/matlab_logs.txt" && echo "true" || echo "false"
+    local logfile="${1:-${RESULTS_DIR}/matlab_logs.txt}"
+    if (
+        cd "$SRC_DIR" &&
+        "$MATLAB_BIN" -nodisplay -nosplash -nodesktop \
+        -r "try; CIRCEE_RunFile('calibration'); disp('CIRCEE_RUN_COMPLETED'); exit(0); catch e; disp(getReport(e,'extended')); exit(1); end;"
+    ) > "$logfile" 2>&1 &&
+        grep -q '^[[:space:]]*CIRCEE_RUN_COMPLETED[[:space:]]*$' "$logfile"
+    then
+        echo "true"
+    else
+        echo "false"
+    fi
+}
+
+archive_successful_run() {
+
+    local stage="$1"
+
+    local scenario="${CIRCEE_SIGMA_SCENARIO:-Baseline}"
+    local foresight="${CIRCEE_FORESIGHT:-anticipation_errors}"
+    local mechanism="${CIRCEE_INFRA_MECHANISM:-Elasticity}"
+    local ssp="${CIRCEE_SSP_SCENARIO:-SSP2}"
+
+    local stem="${scenario}_${foresight}"
+
+    local root="${RESULTS_DIR}/successful_runs"
+    root="${root}/${ssp}_${mechanism}_${SCENARIO_NAME}_${stem}"
+
+    mkdir -p "$root" || return 1
+
+    local dest
+    dest=$(mktemp -d "${root}/${stage}.XXXXXX") || return 1
+
+    cp "${PATH_GRID_POINT_DATA}shocks.csv" \
+       "${SRC_DIR}/data_shocks.csv" \
+       "${PATH_GRID_POINT_DATA}welfare_inputs/${stem}.mat" \
+       "${PATH_GRID_POINT_DATA}CIRCEE_output_levels_${stem}.csv" \
+       "${PATH_GRID_POINT_DATA}Sharing.csv" \
+       "${PATH_GRID_POINT_DATA}Lowering_Expenditures.csv" \
+       "${PATH_GRID_POINT_DATA}Repairing.csv" \
+       "${RESULTS_DIR}/matlab_logs.txt" \
+       "$dest/" || return 1
+
+    echo "completed" > "${dest}/archive_status.txt" || return 1
+
+    printf '%s\n' "$dest"
 }
 
 

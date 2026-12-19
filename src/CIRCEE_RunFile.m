@@ -848,6 +848,26 @@ fclose(fileID);
 dynare_file_name = 'CIRCEE_PF.mod';
 dynare(dynare_file_name);
 
+if isfield(oo_, 'deterministic_simulation') && ...
+        isfield(oo_.deterministic_simulation, 'status')
+    if ~oo_.deterministic_simulation.status
+        error('CIRCEE:NonConvergence', ...
+            'The perfect foresight simulation did not converge.');
+    end
+end
+
+if any(~isfinite(oo_.endo_simul(:))) || ...
+        ~isreal(oo_.endo_simul)
+    error('CIRCEE:InvalidSolution', ...
+        'Invalid values in the endogenous simulation.');
+end
+
+if any(~isfinite(oo_.exo_simul(:))) || ...
+        ~isreal(oo_.exo_simul)
+    error('CIRCEE:InvalidShocks', ...
+        'Invalid values in the exogenous simulation.');
+end
+
 %%%%%%%%%%
 % OUTPUT %
 %%%%%%%%%%
@@ -1116,6 +1136,11 @@ for k = 1:length(welfare_save.param_names)
 end
 
 savefile = fullfile(welfareFolder, [matlab.lang.makeValidName(scenarioName) '_' foresight_mode '.mat']);
+welfare_save.input_shocks     = fileread(shocksfile);
+welfare_save.generated_shocks = fileread('data_shocks.csv');
+welfare_save.ssp_scenario     = selectedScenario;
+welfare_save.infra_mechanism  = getenv('CIRCEE_INFRA_MECHANISM');
+welfare_save.foresight_mode   = foresight_mode;
 save(savefile, 'welfare_save');
 fprintf('\n  Detrended output saved to %s\n', savefile);
 
